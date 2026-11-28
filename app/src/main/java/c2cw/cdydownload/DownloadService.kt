@@ -153,12 +153,17 @@ class DownloadService : Service() {
         val mode = task.videoMode
 
         if(mode == VideoDownloadMode.AUDIO_ONLY) {
-            // Audio-only download
-            val audioUrl = info.audio ?: info.music ?: error("该作品没有可单独提取的音频轨道")
-            val audio = File(dir, "audio.m4a")
-            if(info.audioPlan != null) downloadSegments(info.audioPlan, audio, audioInfo, task.id, progress, "audio")
-            else downloadWithFallback(listOf(audioUrl) + info.audioFallbacks) { url ->
-                download(url, audio, audioInfo, task.id, progress, "audio")
+            val audioUrl = info.audio ?: info.music
+            val audio = File(dir, if(audioUrl == null) "extracted.m4a" else "audio.m4a")
+            if(audioUrl != null) {
+                if(info.audioPlan != null) downloadSegments(info.audioPlan, audio, audioInfo, task.id, progress, "audio")
+                else downloadWithFallback(listOf(audioUrl) + info.audioFallbacks) { url ->
+                    download(url, audio, audioInfo, task.id, progress, "audio")
+                }
+            } else {
+                val video = downloadVideoFile(task, info, dir, progress)
+                state(task.id, TaskStatus.MERGING)
+                AudioExtractor.extract(video, audio)
             }
             val metadata = android.media.MediaMetadataRetriever()
             val mime = try { metadata.setDataSource(audio.absolutePath); metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_MIMETYPE) }
@@ -179,19 +184,7 @@ class DownloadService : Service() {
             return
         }
 
-        var video = File(dir, "video.mp4")
-        if(info.videoPlan != null) downloadSegments(info.videoPlan, video, info, task.id, progress, "video")
-        else downloadWithFallback(listOf(info.video) + info.videoFallbacks,
-            refreshOnUnavailable = if(info.source.platform == Platform.DOUYIN && task.selection == null) {
-                { DouyinPage.desktopVideoUrls(DouyinDesktop.detail(info.id.removePrefix("dy:")), info.source) }
-            } else null) { url ->
-            download(url, video, info, task.id, progress, "video")
-        }
-        if(info.videoDecodeKey != null) {
-            state(task.id, TaskStatus.SAVING)
-            video = WechatCipher.decrypt(video, File(dir, "decoded.mp4"), info.videoDecodeKey)
-            currentCoroutineContext().ensureActive()
-        }
+        val video = downloadVideoFile(task, info, dir, progress)
 
         val output = if(mode == VideoDownloadMode.MERGE && info.audio != null) {
             val audio = File(dir, "audio.m4a")
@@ -219,6 +212,23 @@ class DownloadService : Service() {
         store.update(task.id) { it.copy(status = TaskStatus.COMPLETED, uri = uri.toString(),
             resolution = measured.ifBlank { it.resolution }, fps = measuredFps.takeIf { it > 0 } ?: it.fps, bytes = progress.snapshot().bytes, total = progress.snapshot().bytes, speed = 0, error = "") }
         notifyResult(task.id, info.title, "已保存到 ${saveLabel(SaveKind.VIDEO)}", uri)
+    }
+
+    private suspend fun downloadVideoFile(task: DownloadTask, info: VideoInfo, dir: File, progress: TaskTransferProgress): File {
+        var video = File(dir, "video.mp4")
+        if(info.videoPlan != null) downloadSegments(info.videoPlan, video, info, task.id, progress, "video")
+        else downloadWithFallback(listOf(info.video) + info.videoFallbacks,
+            refreshOnUnavailable = if(info.source.platform == Platform.DOUYIN && task.selection == null) {
+                { DouyinPage.desktopVideoUrls(DouyinDesktop.detail(info.id.removePrefix("dy:")), info.source) }
+            } else null) { url ->
+            download(url, video, info, task.id, progress, "video")
+        }
+        if(info.videoDecodeKey != null) {
+            state(task.id, TaskStatus.SAVING)
+            video = WechatCipher.decrypt(video, File(dir, "decoded.mp4"), info.videoDecodeKey)
+            currentCoroutineContext().ensureActive()
+        }
+        return video
     }
 
     private suspend fun downloadAlbum(task: DownloadTask, info: VideoInfo, dir: File, progress: TaskTransferProgress) {
