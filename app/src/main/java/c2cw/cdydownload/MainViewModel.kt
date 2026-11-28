@@ -144,6 +144,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var videoMode by mutableStateOf(VideoDownloadMode.MERGE)
     /** Chosen before the download starts; only album works use it. */
     var albumContent by mutableStateOf(AlbumContent.ALL)
+    /** Name chosen on the work page; overrides the saved fileNameTemplate for this download. */
+    var customDownloadName by mutableStateOf("")
+        private set
+    fun changeCustomDownloadName(name: String) { customDownloadName = name.take(160) }
     /** Resolved ahead of the download so the quality can be picked on the home page. */
     var qualityCatalog by mutableStateOf<MediaSpecifications?>(null)
         private set
@@ -179,6 +183,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         qualityCatalog = null
         qualityChosen = null
         videoMode = VideoDownloadMode.MERGE
+        customDownloadName = ""
         preview = null
         resolvedInfo = null
         selectedAlbumImages = emptySet()
@@ -273,7 +278,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if(album && albumContent != AlbumContent.MUSIC && selected.isNullOrEmpty()) {
             error = "请至少选择一项内容"; return false
         }
-        val task = enqueue(link, info = info.takeIf { album }, selection = chosenQuality(), videoMode = videoMode, albumImageIndices = selected, albumOutputs = albumOutputs)
+        val task = enqueue(link, info = info.takeIf { album }, selection = chosenQuality(), videoMode = videoMode, albumImageIndices = selected, albumOutputs = albumOutputs, customFileName = customDownloadName.ifBlank { null })
         if(album) context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
         inputVisible = false; tab = TAB_DOWNLOADS
@@ -299,7 +304,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if(queued == null) { error = "没有这一张图"; return false }
         val (indices, outputs) = queued
         val task = enqueue(link, info = info, albumContent = AlbumContent.IMAGES,
-            albumImageIndices = indices, albumOutputs = outputs)
+            albumImageIndices = indices, albumOutputs = outputs, customFileName = customDownloadName.ifBlank { null })
         context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
         notice = albumItemDownloadNotice(albumOutput(index, info.imageVideos, albumOutputs))
@@ -307,8 +312,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     private fun enqueue(link: VideoLink, info: VideoInfo? = null, selection: TrackSelection? = null,
         videoMode: VideoDownloadMode = VideoDownloadMode.MERGE, albumContent: AlbumContent = this.albumContent,
-        albumImageIndices: List<Int>? = null, albumOutputs: Map<Int, AlbumOutput> = emptyMap()): DownloadTask {
-        val task = store.add(link, selection = selection, videoMode = videoMode, albumContent = albumContent, albumImageIndices = albumImageIndices, albumOutputs = albumOutputs)
+        albumImageIndices: List<Int>? = null, albumOutputs: Map<Int, AlbumOutput> = emptyMap(), customFileName: String? = null): DownloadTask {
+        val task = store.add(link, selection = selection, videoMode = videoMode, albumContent = albumContent, albumImageIndices = albumImageIndices, albumOutputs = albumOutputs, customFileName = customFileName)
         if(info != null) store.update(task.id) {
             it.copy(title = info.title, quality = info.quality, resolution = info.resolution)
         }

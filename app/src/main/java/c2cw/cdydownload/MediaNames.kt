@@ -26,6 +26,13 @@ internal fun sanitizeFileNameSegment(text: String): String {
     return text.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim(' ', '.')
 }
 
+internal fun customFileNameTemplate(customName: String?, extension: String): String? {
+    val trimmed = customName?.trim().orEmpty()
+    if(trimmed.isBlank()) return null
+    val suffix = ".$extension"
+    return if(trimmed.endsWith(suffix, ignoreCase = true)) trimmed.dropLast(suffix.length) else trimmed
+}
+
 internal fun mediaBaseName(title: String): String {
     val clean = sanitizeFileNameSegment(title)
     val output = StringBuilder()
