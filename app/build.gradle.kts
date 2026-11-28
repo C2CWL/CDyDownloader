@@ -11,8 +11,8 @@ android {
         minSdk = 33
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 111
-        versionName = "1.8"
+        versionCode = 112
+        versionName = "1.9"
         buildConfigField("String", "UPDATE_REPOSITORY", "\"C2CWL/CDyDownloader\"")
         buildConfigField("String", "UPDATE_BRANCH", "\"main\"")
     }
