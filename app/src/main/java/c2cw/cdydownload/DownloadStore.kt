@@ -38,11 +38,13 @@ class DownloadStore(context: Context, preferencesName: String = "downloads") {
                         index to output
                     }.toMap()
                 }.orEmpty(),
-                albumImageIndices = o.optJSONArray("albumImageIndices")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) } })
+                albumImageIndices = o.optJSONArray("albumImageIndices")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) } },
+                customFileName = o.optString("customFileName").takeIf(String::isNotBlank))
         }
     }.getOrDefault(emptyList())
-    @Synchronized fun add(link: VideoLink, albumMode: AlbumMode = AlbumMode.IMAGES, selection: TrackSelection? = null, videoMode: VideoDownloadMode = VideoDownloadMode.MERGE, albumContent: AlbumContent = AlbumContent.ALL, albumImageIndices: List<Int>? = null, albumOutputs: Map<Int, AlbumOutput> = emptyMap()): DownloadTask {
-        val task = DownloadTask(source = link.url, key = link.key, platform = link.platform, albumMode = albumMode, selection = selection, videoMode = videoMode, albumContent = albumContent, albumImageIndices = albumImageIndices, albumOutputs = albumOutputs, status = if(_paused.value) TaskStatus.PAUSED else TaskStatus.QUEUED)
+    @Synchronized fun add(link: VideoLink, albumMode: AlbumMode = AlbumMode.IMAGES, selection: TrackSelection? = null, videoMode: VideoDownloadMode = VideoDownloadMode.MERGE, albumContent: AlbumContent = AlbumContent.ALL, albumImageIndices: List<Int>? = null, albumOutputs: Map<Int, AlbumOutput> = emptyMap(), customFileName: String? = null): DownloadTask {
+        val cleanName = customFileName?.trim()?.take(160)?.takeIf(String::isNotBlank)
+        val task = DownloadTask(source = link.url, key = link.key, platform = link.platform, albumMode = albumMode, selection = selection, videoMode = videoMode, albumContent = albumContent, albumImageIndices = albumImageIndices, albumOutputs = albumOutputs, customFileName = cleanName, status = if(_paused.value) TaskStatus.PAUSED else TaskStatus.QUEUED)
         _tasks.value = listOf(task) + _tasks.value
         persist()
         return task
@@ -103,6 +105,7 @@ class DownloadStore(context: Context, preferencesName: String = "downloads") {
             t.albumImageIndices?.let { put("albumImageIndices", JSONArray(it)) }
             t.selection?.let { put("selection",JSONObject().put("video",it.video).put("audio",it.audio.orEmpty())) }
             put("resolution", t.resolution); put("quality", t.quality); put("uri", t.uri); put("error", t.error); put("created", t.created)
+            put("customFileName", t.customFileName.orEmpty())
         }) }
         prefs.edit().putBoolean("paused", _paused.value).putString("tasks", array.toString()).apply()
     }

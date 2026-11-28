@@ -236,7 +236,25 @@ internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, in
         )
         if(stats.isNotEmpty()) Text(stats.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant)
+        CustomNameField(vm)
         if(preview.isAlbum) AlbumSection(preview, vm, onDownloadItem) else VideoOptions(vm)
+    }
+}
+
+@Composable private fun CustomNameField(vm: MainViewModel) {
+    val colors = MaterialTheme.colorScheme
+    UiGroup(Modifier.testTag("customNameGroup")) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("自定义文件名（可选）", style = MaterialTheme.typography.titleSmall)
+            OutlinedTextField(value = vm.customDownloadName, onValueChange = vm::changeCustomDownloadName,
+                modifier = Modifier.fillMaxWidth().testTag("customDownloadNameInput"),
+                placeholder = { Text("留空则使用设置里的命名规则；扩展名自动添加", color = colors.onSurfaceVariant) },
+                singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyMedium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = colors.surfaceContainer, focusedContainerColor = colors.surfaceContainer,
+                    unfocusedBorderColor = Color.Transparent, focusedBorderColor = colors.primary.copy(alpha = 0.6f),
+                    errorContainerColor = colors.surfaceContainer))
+        }
     }
 }
 

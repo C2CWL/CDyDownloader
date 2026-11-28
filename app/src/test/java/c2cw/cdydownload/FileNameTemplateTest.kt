@@ -92,4 +92,24 @@ class FileNameTemplateTest {
         )
         assertTrue(veryLong.toByteArray(Charsets.UTF_8).size <= 255)
     }
+
+    @Test fun customNameOverridesTemplateAndStripsMatchingExtension() {
+        val custom = customFileNameTemplate("  我的作品.MP4  ", "mp4")
+        assertNotNull(custom)
+        val result = formatFileName(template = custom, title = "原标题", id = "id", extension = "mp4")
+        assertEquals("我的作品.mp4", result)
+    }
+
+    @Test fun blankCustomNameFallsBackToTemplate() {
+        assertNull(customFileNameTemplate("   ", "mp4"))
+        val custom = customFileNameTemplate(null, "mp4")
+        assertNull(custom)
+        assertEquals(DEFAULT_FILE_NAME_TEMPLATE, custom ?: DEFAULT_FILE_NAME_TEMPLATE)
+    }
+
+    @Test fun customNameKeepsIndexAndMotionSuffix() {
+        val custom = customFileNameTemplate("旅行", "jpg")
+        val result = formatFileName(template = custom, title = "原标题", id = "id", motion = true, indexSuffix = "2", extension = "jpg")
+        assertEquals("旅行-2_MP.jpg", result)
+    }
 }

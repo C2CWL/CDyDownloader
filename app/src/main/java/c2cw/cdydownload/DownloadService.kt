@@ -172,7 +172,7 @@ class DownloadService : Service() {
             }
             val targetMime = if(extension == "m4a") "audio/mp4" else (mime ?: "audio/mp4")
             state(task.id, TaskStatus.SAVING)
-            val uri = publish(audio, info.title, task.id, mime = targetMime, extension = extension, audio = true, author = info.author, platform = info.source.platform)
+            val uri = publish(audio, info.title, task.id, mime = targetMime, extension = extension, audio = true, author = info.author, platform = info.source.platform, customFileName = task.customFileName)
             store.update(task.id) { it.copy(status = TaskStatus.COMPLETED, uri = uri.toString(),
                 mimeType = targetMime, resolution = "音频", fps = 0f, bytes = progress.snapshot().bytes, total = progress.snapshot().bytes, speed = 0, error = "") }
             notifyResult(task.id, info.title, "音频已保存到 ${saveLabel(SaveKind.MUSIC)}", uri)
@@ -213,7 +213,7 @@ class DownloadService : Service() {
 
         validateVideo(output)
         state(task.id, TaskStatus.SAVING)
-        val uri = publish(output, info.title, task.id, author = info.author, platform = info.source.platform)
+        val uri = publish(output, info.title, task.id, author = info.author, platform = info.source.platform, customFileName = task.customFileName)
         val measured = savedResolution(this@DownloadService, task.copy(uri = uri.toString(), mimeType = "video/mp4"))
         val measuredFps = savedFrameRate(this@DownloadService, uri.toString())
         store.update(task.id) { it.copy(status = TaskStatus.COMPLETED, uri = uri.toString(),
@@ -237,7 +237,7 @@ class DownloadService : Service() {
                     validateVideo(video)
                     state(task.id, TaskStatus.SAVING)
                     published += publish(video, info.title, task.id, author = info.author,
-                        platform = info.source.platform, indexSuffix = "${index + 1}")
+                        platform = info.source.platform, customFileName = task.customFileName, indexSuffix = "${index + 1}")
                     continue
                 }
                 val url = info.images[index]
@@ -280,7 +280,7 @@ class DownloadService : Service() {
                     extension = when(mime) { "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"; "image/heif", "image/heic" -> "heic"; "image/avif" -> "avif"; else -> error("暂不支持此静态图片格式") }
                 }
                 state(task.id, TaskStatus.SAVING)
-                published += publish(output, info.title, task.id, mime, extension, image = true, motion = motion != null, takenAt = takenAt, author = info.author, platform = info.source.platform, indexSuffix = "${index + 1}")
+                published += publish(output, info.title, task.id, mime, extension, image = true, motion = motion != null, takenAt = takenAt, author = info.author, platform = info.source.platform, customFileName = task.customFileName, indexSuffix = "${index + 1}")
             }
             if(task.albumContent != AlbumContent.IMAGES) info.music?.let { url ->
                 state(task.id, TaskStatus.DOWNLOADING)
@@ -298,7 +298,7 @@ class DownloadService : Service() {
                     finally { metadata.release() }
                 val extension = when(mime) { "audio/mpeg", "audio/mp3" -> "mp3"; "audio/mp4", "video/mp4" -> "m4a"; "audio/flac" -> "flac"; "audio/aac" -> "aac"; else -> error("配乐格式无法识别") }
                 state(task.id, TaskStatus.SAVING)
-                published += publish(audio, info.title, task.id, if(extension == "m4a") "audio/mp4" else mime!!, extension, audio = true, author = info.author, platform = info.source.platform)
+                published += publish(audio, info.title, task.id, if(extension == "m4a") "audio/mp4" else mime!!, extension, audio = true, author = info.author, platform = info.source.platform, customFileName = task.customFileName)
             }
             currentCoroutineContext().ensureActive()
             store.update(task.id) { it.copy(status = TaskStatus.COMPLETED, uri = published.first().toString(),
@@ -416,8 +416,9 @@ class DownloadService : Service() {
             }) { "服务器返回的文件不是可播放视频" }
         } finally { extractor.release() }
     }
-    private suspend fun publish(file: File, title: String, id: String, mime: String = "video/mp4", extension: String = "mp4", image: Boolean = false, audio: Boolean = false, motion: Boolean = false, takenAt: Long? = null, author: String = "", platform: Platform? = null, indexSuffix: String = ""): Uri {
-        val template = getSharedPreferences("settings", 0).getString(FILE_NAME_TEMPLATE, DEFAULT_FILE_NAME_TEMPLATE)
+    private suspend fun publish(file: File, title: String, id: String, mime: String = "video/mp4", extension: String = "mp4", image: Boolean = false, audio: Boolean = false, motion: Boolean = false, takenAt: Long? = null, author: String = "", platform: Platform? = null, indexSuffix: String = "", customFileName: String? = null): Uri {
+        val template = customFileNameTemplate(customFileName, extension)
+            ?: getSharedPreferences("settings", 0).getString(FILE_NAME_TEMPLATE, DEFAULT_FILE_NAME_TEMPLATE)
         val displayName = formatFileName(
             template = template,
             title = title,
