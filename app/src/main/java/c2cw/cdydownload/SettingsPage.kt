@@ -5,16 +5,20 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -29,14 +33,13 @@ import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
     var selectParallelism by remember { mutableStateOf(false) }
     if(selectParallelism) AlertDialog(onDismissRequest = { selectParallelism = false }, shape = RoundedCornerShape(20.dp),
         title = { Text("最多同时下载") },
-        text = { Column {
+        text = { Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             (1..6).forEach { count ->
-                Row(Modifier.fillMaxWidth().selectable(selected = parallelism == count, role = Role.RadioButton,
-                    onClick = { vm.setParallelism(count); selectParallelism = false }).padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = parallelism == count, onClick = null)
-                    Text("$count 个任务" + if(count == 3) "（默认）" else "", Modifier.padding(start = 12.dp))
-                }
+                SettingsChoiceRow(
+                    selected = parallelism == count,
+                    title = "$count 个任务" + if(count == 3) "（默认）" else "",
+                    onClick = { vm.setParallelism(count); selectParallelism = false },
+                )
             }
         } }, confirmButton = {}, dismissButton = { TextButton(onClick = { selectParallelism = false }) { Text("取消") } })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = topInset)
@@ -130,26 +133,36 @@ import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
     val root = saveRoot(kind)
     val legacy = tree.isBlank() && folder.isNotBlank() && folder != DEFAULT_SAVE_FOLDER
     AlertDialog(onDismissRequest = onDismiss, title = { Text("选择${label}文件夹") }, shape = RoundedCornerShape(20.dp),
-        text = { Column {
-            @Composable fun option(selected: Boolean, title: String, detail: String, tag: String, onClick: () -> Unit) {
-                Row(Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                    .padding(vertical = 8.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = selected, onClick = null)
-                    Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(title)
-                        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            option(tree.isBlank() && folder.isBlank(), "系统目录", mediaLocationLabel(root, ""), "saveFolderSystem") { onPreset("") }
-            option(tree.isBlank() && folder == DEFAULT_SAVE_FOLDER, DEFAULT_SAVE_FOLDER,
-                mediaLocationLabel(root, DEFAULT_SAVE_FOLDER), "saveFolderDefault") { onPreset(DEFAULT_SAVE_FOLDER) }
-            if(legacy) option(true, "之前填写的「$folder」", mediaLocationLabel(root, folder), "saveFolderLegacy") { onDismiss() }
-            option(tree.isNotBlank(), "选择文件夹…",
+        text = { Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SettingsChoiceRow(tree.isBlank() && folder.isBlank(), "系统目录", mediaLocationLabel(root, ""),
+                Modifier.testTag("saveFolderSystem")) { onPreset("") }
+            SettingsChoiceRow(tree.isBlank() && folder == DEFAULT_SAVE_FOLDER, DEFAULT_SAVE_FOLDER,
+                mediaLocationLabel(root, DEFAULT_SAVE_FOLDER), Modifier.testTag("saveFolderDefault")) { onPreset(DEFAULT_SAVE_FOLDER) }
+            if(legacy) SettingsChoiceRow(true, "之前填写的「$folder」", mediaLocationLabel(root, folder),
+                Modifier.testTag("saveFolderLegacy"), onClick = onDismiss)
+            SettingsChoiceRow(tree.isNotBlank(), "选择文件夹…",
                 if(tree.isNotBlank()) SaveTree.label(tree) ?: "所选文件夹" else "用系统文件管理器挑选任意文件夹",
-                "saveFolderPick", onPick)
+                Modifier.testTag("saveFolderPick"), onClick = onPick)
         } },
         confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { Text("关闭") } })
+}
+
+@Composable private fun SettingsChoiceRow(
+    selected: Boolean, title: String, detail: String? = null, modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .background(if(selected) colors.surfaceContainerHigh else Color.Transparent)
+        .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if(detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        if(selected) Glyph("check", tint = colors.primary) else Spacer(Modifier.width(22.dp))
+    }
 }
 
 @Composable private fun FileNameTemplateCard(vm: MainViewModel) {
@@ -183,8 +196,14 @@ import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
                         }, label = { Text(name) }, shape = RoundedCornerShape(10.dp))
                     }
                 }
-                OutlinedTextField(value = draft, onValueChange = { draft = it.take(80) }, label = { Text("自定义模板") },
-                    singleLine = true, shape = RoundedCornerShape(12.dp),
+                TextField(value = draft, onValueChange = { draft = it.take(80) }, label = { Text("自定义模板") },
+                    singleLine = true, shape = RoundedCornerShape(14.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
                     modifier = Modifier.fillMaxWidth().testTag("fileNameTemplateInput"))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     TextButton(onClick = { draft = vm.fileNameTemplate; editing = false }) { Text("取消") }
