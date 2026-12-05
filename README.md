@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/C2CWL/CDyDownloader/releases/latest"><img src="https://img.shields.io/github/v/release/C2CWL/CDyDownloader?style=flat-square&amp;label=Release&amp;color=315CDE" alt="最新版本" /></a>
   <a href="https://github.com/C2CWL/CDyDownloader/releases"><img src="https://img.shields.io/github/downloads/C2CWL/CDyDownloader/total?style=flat-square&amp;label=Downloads&amp;color=315CDE" alt="Release 累计下载量" /></a>
-  <img src="https://img.shields.io/badge/Android-13%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="支持 Android 13 及以上" />
+  <img src="https://img.shields.io/badge/Android-12%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="支持 Android 12 及以上" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-315CDE?style=flat-square" alt="GPL-3.0-or-later 许可证" /></a>
   <a href="https://github.com/C2CWL/CDyDownloader/actions/workflows/apk.yml"><img src="https://github.com/C2CWL/CDyDownloader/actions/workflows/apk.yml/badge.svg" alt="APK 构建状态" /></a>
   <a href="https://github.com/C2CWL/CDyDownloader/actions/workflows/update-metadata.yml"><img src="https://github.com/C2CWL/CDyDownloader/actions/workflows/update-metadata.yml/badge.svg" alt="更新清单生成状态" /></a>
