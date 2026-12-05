@@ -8,7 +8,7 @@ android {
     defaultConfig {
         applicationId = "c2cw.cdydownload"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
-        minSdk = 33
+        minSdk = 31
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 112
