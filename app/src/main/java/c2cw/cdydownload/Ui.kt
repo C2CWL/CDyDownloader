@@ -33,11 +33,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -236,11 +233,9 @@ private val paths = mapOf(
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("downloadList"),
         contentPadding = PaddingValues(top = topInset, bottom = BottomBarSpace + 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item(key = "filters") { Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("全部", "进行中", "已完成").forEachIndexed { index, title ->
-                FilterChip(selected = filter == index, onClick = { filter = index }, label = { Text(title) }, shape = RoundedCornerShape(10.dp))
-            }
-        }
+        item(key = "filters") {
+            SegmentedControl(listOf("全部", "进行中", "已完成"), filter,
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp), tagPrefix = "downloadFilter") { filter = it }
         }
         if(filtered.isEmpty()) { item(key = "empty") {
             Column(Modifier.fillParentMaxHeight(0.65f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
@@ -278,24 +273,17 @@ private val paths = mapOf(
         }
     }
     UiGroup(modifier = Modifier.fillMaxWidth().testTag("download-${task.id}")) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlatformIcon(task.platform)
-                        Text(if(task.quality.contains("张图片")) task.quality else "",
-                            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                        Text(when(task.status) {
-                                TaskStatus.DOWNLOADING -> "${formatBytes(task.bytes)} / ${if(task.total > 0) formatBytes(task.total) else "未知"}"
-                                TaskStatus.COMPLETED -> formatBytes(task.bytes)
-                                else -> task.status.label
-                            },
-                            maxLines = 1, style = MaterialTheme.typography.labelMedium,
-                            fontFamily = if(task.status in setOf(TaskStatus.DOWNLOADING, TaskStatus.COMPLETED)) FontFamily.Monospace else FontFamily.Default,
-                            color = if(task.status == TaskStatus.FAILED || task.status == TaskStatus.INTERRUPTED)
-                                MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if(task.quality.contains("张图片")) {
+                            Text(task.quality, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                        } else Spacer(Modifier.weight(1f))
+                        DownloadStatusBadge(task.status, Modifier.testTag("download-status-${task.id}"))
                     }
                     Text(task.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -317,9 +305,10 @@ private val paths = mapOf(
                 }
             }
             if(task.status.pending) {
-                if(task.status == TaskStatus.PAUSED || (task.total > 0 && task.status == TaskStatus.DOWNLOADING)) {
-                    AppProgressBar(progress = { task.progress }, modifier = Modifier.fillMaxWidth().height(3.dp))
-                } else AppProgressBar(modifier = Modifier.fillMaxWidth().height(3.dp))
+                DownloadProgressDetails(task)
+            } else if(task.status == TaskStatus.COMPLETED) {
+                Text(formatBytes(task.bytes), style = MaterialTheme.typography.labelMedium,
+                    fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(task.error.isNotEmpty()) Text(task.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             if(task.status == TaskStatus.COMPLETED && task.mimeType.startsWith("image/")) {
@@ -336,17 +325,6 @@ private val paths = mapOf(
                             modifier=Modifier.weight(1f,fill=false),color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(pickable) Glyph("expand",modifier=Modifier.padding(start=4.dp).size(14.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if(task.status == TaskStatus.DOWNLOADING) {
-                        Text(buildAnnotatedString {
-                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                                append("${formatBytes(task.speed)}/s")
-                            }
-                            if(task.total > 0) append(" · ${(task.progress*100).toInt()}%")
-                        },
-                            style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                 }
                 if(task.status.pending) {
                     TextButton(onClick = { vm.cancel(task.id) }, enabled = !vm.deleting) { Text("取消") }
@@ -359,6 +337,51 @@ private val paths = mapOf(
         }
     }
 }
+@Composable private fun DownloadStatusBadge(status: TaskStatus, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val (background, foreground) = when(status) {
+        TaskStatus.FAILED, TaskStatus.INTERRUPTED -> colors.errorContainer to colors.onErrorContainer
+        TaskStatus.RESOLVING, TaskStatus.DOWNLOADING, TaskStatus.MERGING, TaskStatus.SAVING ->
+            colors.primaryContainer to colors.onPrimaryContainer
+        else -> colors.surfaceContainerHigh to colors.onSurfaceVariant
+    }
+    Surface(modifier, shape = RoundedCornerShape(8.dp), color = background, contentColor = foreground) {
+        Text(status.label, Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+@Composable private fun DownloadProgressDetails(task: DownloadTask) {
+    val hasTotal = task.total > 0
+    val showAmount = task.status == TaskStatus.DOWNLOADING || task.status == TaskStatus.PAUSED || task.bytes > 0
+    val showPercentage = hasTotal && (task.status == TaskStatus.PAUSED || task.status == TaskStatus.DOWNLOADING)
+    val track = Modifier.fillMaxWidth().height(4.dp)
+    Column(Modifier.fillMaxWidth().testTag("download-progress-${task.id}"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if(showAmount) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("${formatBytes(task.bytes)} / ${if(hasTotal) formatBytes(task.total) else "未知"}",
+                    Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                    fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if(showPercentage) {
+                    Text("${(task.progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        if(showPercentage || task.status == TaskStatus.PAUSED) {
+            AppProgressBar(progress = { task.progress }, modifier = track)
+        } else {
+            AppProgressBar(modifier = track)
+        }
+        if(task.status == TaskStatus.DOWNLOADING) {
+            Text("${formatBytes(task.speed)}/s", style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 @Composable private fun DeleteTasksDialog(vm: MainViewModel) {
     val request=vm.deleteRequest ?: return
     val count=request.ids.size
