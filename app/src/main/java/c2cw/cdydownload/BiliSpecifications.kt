@@ -17,7 +17,8 @@ internal fun biliVideoInfo(link: VideoLink, title: String, dash: JSONObject, req
     fun url(s: JSONObject) = s.optString("baseUrl").ifBlank { s.getString("base_url") }.replaceFirst(Regex("^http://"),"https://")
     val specs = MediaSpecifications(videos.map {
         TrackOption(biliTrackId(it), videoSpecification(resolutionLabel(it.optInt("width"),it.optInt("height")),rate(it)),
-            listOf(codecLabel(it.optString("codecs")),bitrateLabel(it.optLong("bandwidth"))).filter(String::isNotBlank).joinToString(" · "))
+            listOf(codecLabel(it.optString("codecs")),bitrateLabel(it.optLong("bandwidth"))).filter(String::isNotBlank).joinToString(" · "),
+            width = it.optInt("width"), height = it.optInt("height"), fps = rate(it))
     }, audios.map {
         TrackOption(biliTrackId(it),codecLabel(it.optString("codecs")),bitrateLabel(it.optLong("bandwidth")))
     },TrackSelection(biliTrackId(video),audio?.let(::biliTrackId)))

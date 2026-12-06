@@ -118,7 +118,7 @@ else "yt:a:${stream.formatId}:${stream.language}:${stream.channels}:${stream.aud
 internal fun youtubeSpecifications(streams: List<YoutubeStream>, selected: Pair<YoutubeStream,YoutubeStream?>): MediaSpecifications =
     MediaSpecifications(streams.filter { it.video }.sortedWith(youtubeVideoOrder.reversed()).distinctBy(::youtubeTrackId).map {
         TrackOption(youtubeTrackId(it),videoSpecification(resolutionLabel(it.width,it.height),it.fps),
-            listOf(codecLabel(it.mime),if(it.hdr) "HDR" else "",bitrateLabel(it.bitrate),if(it.audio) "自带音轨" else "无音轨").filter(String::isNotBlank).joinToString(" · "),it.audio)
+            listOf(codecLabel(it.mime),if(it.hdr) "HDR" else "",bitrateLabel(it.bitrate),if(it.audio) "自带音轨" else "无音轨").filter(String::isNotBlank).joinToString(" · "),it.audio,it.width,it.height,it.fps)
     },streams.filter { it.audio && !it.video }.sortedWith(youtubeAudioOrder.reversed()).distinctBy(::youtubeTrackId).map {
         TrackOption(youtubeTrackId(it),listOf(codecLabel(it.mime),bitrateLabel(it.bitrate)).filter(String::isNotBlank).joinToString(" · "),
             listOf(youtubeLanguageLabel(it.language),if(it.original) "原声" else "",if(it.channels > 0) "${it.channels} 声道" else "").filter(String::isNotBlank).joinToString(" · "))

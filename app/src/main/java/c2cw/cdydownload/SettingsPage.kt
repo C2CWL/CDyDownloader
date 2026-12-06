@@ -62,6 +62,7 @@ import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
                 MiuixSwitch(checked = vm.imageDownloadTime, onCheckedChange = vm::changeImageDownloadTime)
             }
         }
+        VideoInterpolationChoice("默认视频补帧", vm.defaultInterpolation, "defaultVideoInterpolation", vm::changeDefaultInterpolation)
         AccountSettings()
         SectionLabel("链接与提醒")
         UiGroup {

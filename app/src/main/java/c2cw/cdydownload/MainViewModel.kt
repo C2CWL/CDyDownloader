@@ -158,6 +158,14 @@ class MainViewModel internal constructor(
     var input by mutableStateOf("")
     /** Chosen before the download starts; for video works. */
     var videoMode by mutableStateOf(VideoDownloadMode.MERGE)
+    var defaultInterpolation by mutableStateOf(VideoInterpolation.read(prefs.getString("videoInterpolation", null)))
+        private set
+    var videoInterpolation by mutableStateOf(defaultInterpolation)
+    fun changeDefaultInterpolation(mode: VideoInterpolation) {
+        defaultInterpolation = mode
+        videoInterpolation = mode
+        prefs.edit().putString("videoInterpolation", mode.name).apply()
+    }
     /** Chosen before the download starts; only album works use it. */
     var albumContent by mutableStateOf(AlbumContent.ALL)
     /** Name chosen on the work page; overrides the saved fileNameTemplate for this download. */
@@ -199,6 +207,7 @@ class MainViewModel internal constructor(
         qualityCatalog = null
         qualityChosen = null
         videoMode = VideoDownloadMode.MERGE
+        videoInterpolation = defaultInterpolation
         customDownloadName = ""
         preview = null
         resolvedInfo = null
@@ -245,7 +254,9 @@ class MainViewModel internal constructor(
     internal fun isResolved(link: VideoLink?) = link != null && qualityKey == link.key && resolvedInfo != null
     private fun chosenQuality(): TrackSelection? {
         val catalog = qualityCatalog ?: return null
-        val chosen = qualityChosen ?: return null
+        val chosen = qualityChosen ?: catalog.bestNativeFor(
+            videoInterpolation.takeIf { videoMode != VideoDownloadMode.AUDIO_ONLY } ?: VideoInterpolation.OFF
+        )?.id ?: return null
         val option = catalog.videos.find { it.id == chosen } ?: return null
         if(option.id == catalog.selected.video) return null
         val selection = catalog.selectVideo(option.id)
@@ -294,7 +305,8 @@ class MainViewModel internal constructor(
         if(album && albumContent != AlbumContent.MUSIC && selected.isNullOrEmpty()) {
             error = "请至少选择一项内容"; return false
         }
-        val task = enqueue(link, info = info.takeIf { album }, selection = chosenQuality(), videoMode = videoMode, albumImageIndices = selected, albumOutputs = albumOutputs, customFileName = customDownloadName.ifBlank { null })
+        val task = enqueue(link, info = info.takeIf { album }, selection = chosenQuality(), videoMode = videoMode, albumImageIndices = selected, albumOutputs = albumOutputs, customFileName = customDownloadName.ifBlank { null },
+            interpolation = if(album || videoMode == VideoDownloadMode.AUDIO_ONLY) VideoInterpolation.OFF else videoInterpolation)
         if(album) context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
         error = null
@@ -330,8 +342,9 @@ class MainViewModel internal constructor(
     }
     private fun enqueue(link: VideoLink, info: VideoInfo? = null, selection: TrackSelection? = null,
         videoMode: VideoDownloadMode = VideoDownloadMode.MERGE, albumContent: AlbumContent = this.albumContent,
-        albumImageIndices: List<Int>? = null, albumOutputs: Map<Int, AlbumOutput> = emptyMap(), customFileName: String? = null): DownloadTask {
-        val task = store.add(link, selection = selection, videoMode = videoMode, albumContent = albumContent, albumImageIndices = albumImageIndices, albumOutputs = albumOutputs, customFileName = customFileName)
+        albumImageIndices: List<Int>? = null, albumOutputs: Map<Int, AlbumOutput> = emptyMap(), customFileName: String? = null,
+        interpolation: VideoInterpolation = VideoInterpolation.OFF): DownloadTask {
+        val task = store.add(link, selection = selection, videoMode = videoMode, albumContent = albumContent, albumImageIndices = albumImageIndices, albumOutputs = albumOutputs, customFileName = customFileName, interpolation = interpolation)
         if(info != null) store.update(task.id) {
             it.copy(title = info.title, quality = info.quality, resolution = info.resolution)
         }

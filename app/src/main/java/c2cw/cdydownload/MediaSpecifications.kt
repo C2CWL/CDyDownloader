@@ -3,7 +3,8 @@ package c2cw.cdydownload
 import java.util.Locale
 
 data class TrackSelection(val video: String, val audio: String? = null)
-data class TrackOption(val id: String, val label: String, val detail: String = "", val hasAudio: Boolean = false)
+data class TrackOption(val id: String, val label: String, val detail: String = "", val hasAudio: Boolean = false,
+    val width: Int = 0, val height: Int = 0, val fps: Float = 0f)
 data class MediaSpecifications(val videos: List<TrackOption>, val audios: List<TrackOption>, val selected: TrackSelection)
 internal fun frameRate(value: String): Float {
     val parts = value.split('/')
@@ -28,6 +29,13 @@ internal fun bitrateLabel(bitrate: Long) = if(bitrate > 0) "${bitrate / 1000} kb
 
 data class DirectVideoTrack(val id: String, val width: Int, val height: Int, val fps: Float,
     val codec: String, val bitrate: Long, val urls: List<String>)
+
+internal fun List<TrackOption>.orderedVideoOptions() =
+    sortedWith(compareByDescending<TrackOption> { it.width.toLong() * it.height }
+        .thenByDescending { it.fps.takeIf { rate -> rate.isFinite() && rate > 0 } ?: 0f })
+
+internal fun MediaSpecifications.bestNativeFor(mode: VideoInterpolation): TrackOption? =
+    videos.orderedVideoOptions().firstOrNull { mode.reachedBy(it.fps) }
 
 /** Embedded audio cannot be replaced through the specification picker. */
 internal fun MediaSpecifications.selectVideo(id: String, previous: TrackSelection? = null): TrackSelection {

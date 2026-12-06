@@ -273,6 +273,24 @@ internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, in
     vm.qualityCatalog?.let { catalog ->
         InlineQualityPicker(catalog, vm.qualityChosen, Links.detect(vm.input)?.key.orEmpty()) { vm.qualityChosen = it }
     }
+    if(vm.videoMode != VideoDownloadMode.AUDIO_ONLY) {
+        VideoInterpolationChoice("本次视频补帧", vm.videoInterpolation, "videoInterpolation") { vm.videoInterpolation = it }
+    }
+}
+
+@Composable internal fun VideoInterpolationChoice(title: String, mode: VideoInterpolation, tag: String,
+    onSelect: (VideoInterpolation) -> Unit) {
+    val options = VideoInterpolation.entries
+    UiGroup {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            SegmentedControl(options.map { it.label }, options.indexOf(mode), Modifier.fillMaxWidth(), tagPrefix = tag) {
+                onSelect(options[it])
+            }
+            Text("自动画质优先选原生高帧率；手动选定的画质不改。需要补帧时另存视频，保留原片。120 FPS 更慢也更耗电。",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable private fun AlbumSection(preview: MediaPreview, vm: MainViewModel, onDownloadItem: (Int) -> Unit) {

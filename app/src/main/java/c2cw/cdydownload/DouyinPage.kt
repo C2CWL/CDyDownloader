@@ -197,7 +197,7 @@ internal object DouyinPage {
         val selected = tracks.firstOrNull { info.video in it.urls } ?: tracks.first()
         return info.copy(fps=selected.fps,directVideoTracks=tracks,specifications=MediaSpecifications(tracks.map {
             TrackOption(it.id,videoSpecification(resolutionLabel(it.width,it.height),it.fps),
-                listOf(codecLabel(it.codec),bitrateLabel(it.bitrate),"自带音轨").filter(String::isNotBlank).joinToString(" · "),true)
+                listOf(codecLabel(it.codec),bitrateLabel(it.bitrate),"自带音轨").filter(String::isNotBlank).joinToString(" · "),true,it.width,it.height,it.fps)
         },emptyList(),TrackSelection(selected.id)))
     }
     fun selectSpecification(info: VideoInfo, requested: TrackSelection?): VideoInfo {

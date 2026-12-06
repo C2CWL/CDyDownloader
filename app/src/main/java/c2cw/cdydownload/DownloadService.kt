@@ -205,13 +205,54 @@ class DownloadService : Service() {
         } else video
 
         validateVideo(output)
+        val interpolation = task.interpolation
+        val derivative = File(dir, "interpolated-${interpolation.fps}.mp4")
+        val interpolationOutcome = if(interpolation != VideoInterpolation.OFF) {
+            state(task.id, TaskStatus.INTERPOLATING)
+            VideoFrameProcessor.create(output, derivative, interpolation)
+        } else null
+
         state(task.id, TaskStatus.SAVING)
         val uri = publish(output, info.title, task.id, author = info.author, platform = info.source.platform, customFileName = task.customFileName)
-        val measured = savedResolution(this@DownloadService, task.copy(uri = uri.toString(), mimeType = "video/mp4"))
-        val measuredFps = savedFrameRate(this@DownloadService, uri.toString())
-        store.update(task.id) { it.copy(status = TaskStatus.COMPLETED, uri = uri.toString(),
-            resolution = measured.ifBlank { it.resolution }, fps = measuredFps.takeIf { it > 0 } ?: it.fps, bytes = progress.snapshot().bytes, total = progress.snapshot().bytes, speed = 0, error = "") }
-        notifyResult(task.id, info.title, "已保存到 ${saveLabel(SaveKind.VIDEO)}", uri)
+        var derivativeUri: Uri? = null
+        try {
+            if(interpolationOutcome == InterpolationOutcome.CREATED) {
+                derivativeUri = try {
+                    publish(derivative, info.title, task.id, author = info.author, platform = info.source.platform,
+                        indexSuffix = "${interpolation.fps}FPS-补帧", customFileName = task.customFileName)
+                } catch(e: CancellationException) { throw e }
+                catch(_: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    null
+                }
+            }
+
+            val measured = savedResolution(this@DownloadService, task.copy(uri = uri.toString(), mimeType = "video/mp4"))
+            val measuredFps = savedFrameRate(this@DownloadService, uri.toString())
+            val interpolationLabel = when {
+                derivativeUri != null -> "另存 ${interpolation.fps} FPS 补帧版"
+                interpolationOutcome == InterpolationOutcome.NATIVE -> "原生帧率已满足，无需补帧"
+                interpolationOutcome == InterpolationOutcome.HDR_UNSUPPORTED -> "HDR／高色深暂不补帧，已保留原片"
+                interpolationOutcome != null -> "补帧未完成，已保留原片"
+                else -> ""
+            }
+            currentCoroutineContext().ensureActive()
+            val bytes = progress.snapshot().bytes
+            store.update(task.id) {
+                it.copy(status = TaskStatus.COMPLETED, uri = uri.toString(),
+                    outputUris = derivativeUri?.let { file -> listOf(uri.toString(), file.toString()) }.orEmpty(),
+                    interpolationResult = interpolationLabel,
+                    resolution = measured.ifBlank { it.resolution }, fps = measuredFps.takeIf { it > 0 } ?: it.fps,
+                    bytes = bytes, total = bytes, speed = 0, error = "")
+            }
+            notifyResult(task.id, info.title,
+                listOf("已保存到 ${saveLabel(SaveKind.VIDEO)}", interpolationLabel)
+                    .filter(String::isNotBlank).joinToString(" · "), uri)
+        } catch(e: Exception) {
+            // On cancel or publication failure, do not leave an untracked duplicate for a retry.
+            listOfNotNull(uri, derivativeUri).forEach { runCatching { deleteSavedOutput(this, it.toString()) } }
+            throw e
+        }
     }
 
     private suspend fun downloadVideoFile(task: DownloadTask, info: VideoInfo, dir: File, progress: TaskTransferProgress): File {
