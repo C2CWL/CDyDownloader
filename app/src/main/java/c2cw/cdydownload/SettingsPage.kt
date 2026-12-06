@@ -51,6 +51,12 @@ import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
                 description = "调低后，进行中的任务继续完成，后续按新上限开始。",
                 onClick = { selectParallelism = true }, modifier = Modifier.testTag("parallelismSetting"))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingRow("下载后打开下载记录",
+                description = "加入队列后自动跳到下载记录；关闭后留在当前页面。") {
+                MiuixSwitch(checked = vm.openDownloadsOnQueue, onCheckedChange = vm::changeOpenDownloadsOnQueue,
+                    modifier = Modifier.testTag("openDownloadsOnQueue"))
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingRow("将下载时间设为图片拍摄时间",
                 description = "适用于之后下载的图片和实况图，覆盖原有拍摄时间，方便在相册中查找。不支持写入的格式仅设置相册时间。") {
                 MiuixSwitch(checked = vm.imageDownloadTime, onCheckedChange = vm::changeImageDownloadTime)

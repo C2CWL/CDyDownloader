@@ -1,7 +1,10 @@
 package c2cw.cdydownload
 
 import android.content.Context
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -15,6 +18,8 @@ class DownloadStore(context: Context, preferencesName: String = "downloads") {
     val parallelism = _parallelism.asStateFlow()
     private val _tasks = MutableStateFlow(read())
     val tasks = _tasks.asStateFlow()
+    private val _savedDownloads = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    internal val savedDownloads = _savedDownloads.asSharedFlow()
     private fun read(): List<DownloadTask> = runCatching {
         val array = JSONArray(prefs.getString("tasks", "[]"))
         (0 until array.length()).map { i ->
@@ -50,8 +55,14 @@ class DownloadStore(context: Context, preferencesName: String = "downloads") {
         return task
     }
     @Synchronized fun update(id: String, save: Boolean = true, transform: (DownloadTask) -> DownloadTask) {
-        _tasks.value = _tasks.value.map { if(it.id == id) transform(it) else it }
+        var savedDownload = false
+        _tasks.value = _tasks.value.map { previous ->
+            if(previous.id != id) previous else transform(previous).also { next ->
+                savedDownload = next.justSavedAfter(previous)
+            }
+        }
         if(save) persist()
+        if(savedDownload) _savedDownloads.tryEmit(Unit)
     }
     fun get(id: String) = _tasks.value.find { it.id == id }
     @Synchronized fun remove(id: String) {

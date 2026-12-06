@@ -25,3 +25,8 @@ data class DownloadTask(
 ) {
     val progress: Float get() = if(total > 0) (bytes.toDouble()/total).toFloat().coerceIn(0f, 1f) else 0f
 }
+
+/** Only a newly published result, not history, progress or a metadata refresh. */
+internal fun DownloadTask.justSavedAfter(previous: DownloadTask): Boolean =
+    previous.id == id && previous.status == TaskStatus.SAVING &&
+        status == TaskStatus.COMPLETED && uri.isNotBlank()

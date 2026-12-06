@@ -9,10 +9,25 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-class MainViewModel(app: Application) : AndroidViewModel(app) {
+class MainViewModel internal constructor(
+    app: Application,
+    private val resolvePreview: suspend (VideoLink) -> VideoInfo,
+) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, { VideoResolver().resolve(it) })
     private val context get() = getApplication<DownloaderApp>()
     val store get() = context.store
     private val prefs = app.getSharedPreferences("settings", 0)
+    var openDownloadsOnQueue by mutableStateOf(prefs.getBoolean("openDownloadsOnQueue", true))
+        private set
+    fun changeOpenDownloadsOnQueue(enabled: Boolean) {
+        openDownloadsOnQueue = enabled
+        prefs.edit().putBoolean("openDownloadsOnQueue", enabled).apply()
+    }
+    private fun openDownloadQueueIfEnabled(): Boolean {
+        if(!openDownloadsOnQueue) return false
+        tab = TAB_DOWNLOADS
+        return true
+    }
     var imageDownloadTime by mutableStateOf(prefs.getBoolean(IMAGE_DOWNLOAD_TIME, false))
         private set
     fun changeImageDownloadTime(enabled: Boolean) {
@@ -132,7 +147,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     internal val specificationEditor by lazy { SpecificationEditor(context,viewModelScope) { task ->
-        revealTaskId=task.id; tab=TAB_DOWNLOADS; start(task.id)
+        revealTaskId = task.id
+        if(start(task.id)) openDownloadQueueIfEnabled()
     } }
     /** Settings is a bottom-bar tab now; this keeps older call sites working. */
     var settings: Boolean
@@ -194,7 +210,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = link.key
         qualityJob = viewModelScope.launch {
             try {
-                val info = VideoResolver().resolve(link)
+                val info = resolvePreview(link)
                 val specs = info.specifications
                 if(qualityKey == key) {
                     resolvedInfo = info
@@ -281,8 +297,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val task = enqueue(link, info = info.takeIf { album }, selection = chosenQuality(), videoMode = videoMode, albumImageIndices = selected, albumOutputs = albumOutputs, customFileName = customDownloadName.ifBlank { null })
         if(album) context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
-        inputVisible = false; tab = TAB_DOWNLOADS
-        prepareQuality(null)
+        error = null
+        // Keep the resolved work and choices while the same link remains in the input.
+        if(openDownloadQueueIfEnabled()) inputVisible = false
         return true
     }
     fun downloadSuggestion(): Boolean {
@@ -292,8 +309,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         clipboard.dismiss()
         val task=enqueue(info?.source ?: prompt.link,info)
         if(info != null) context.prepareDownload(task.id,info)
-        tab=TAB_DOWNLOADS
-        return start(task.id)
+        val started = start(task.id)
+        if(started) openDownloadQueueIfEnabled()
+        return started
     }
     /** Queue only this album item. Keeps the current selection and stays on the work page. */
     fun downloadAlbumItem(index: Int): Boolean {
