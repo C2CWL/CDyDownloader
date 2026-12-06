@@ -37,7 +37,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -120,12 +123,18 @@ private val paths = mapOf(
     val paused by vm.store.paused.collectAsStateWithLifecycle()
     val follows by vm.follows.authors.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val haze = remember { HazeState() }
     val updateHaze = remember { HazeState() }
     val updateManager = (context.applicationContext as DownloaderApp).updates
     val updateState by updateManager.state.collectAsStateWithLifecycle()
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
     val pager = rememberPagerState(initialPage = vm.tab) { TAB_COUNT }
+    // The pager can dispose the home screen while the link and its work are still current.
+    LaunchedEffect(vm, vm.input) {
+        val input = vm.input
+        if(!vm.routeAuthorInput(input)) vm.prepareQuality(Links.detect(input))
+    }
     LaunchedEffect(vm.tabRequest) {
         if(vm.tabRequest != vm.consumedTabRequest) {
             vm.consumedTabRequest = vm.tabRequest
@@ -144,6 +153,17 @@ private val paths = mapOf(
     }
     LaunchedEffect(vm.notice) {
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show(); vm.notice = null }
+    }
+    LaunchedEffect(lifecycle, vm, context) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var confirmation: Toast? = null
+            try {
+                vm.store.savedDownloads.collect {
+                    confirmation?.cancel()
+                    confirmation = Toast.makeText(context, "下载成功", Toast.LENGTH_SHORT).also { it.show() }
+                }
+            } finally { confirmation?.cancel() }
+        }
     }
     val page = pager.targetPage
     Surface(Modifier.fillMaxSize().then(if(updateState.dialog) Modifier.hazeSource(updateHaze) else Modifier),

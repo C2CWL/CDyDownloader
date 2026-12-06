@@ -128,7 +128,6 @@ internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, in
 @Composable private fun LinkInputCard(vm: MainViewModel, detected: VideoLink?) {
     val context = LocalContext.current
     val authorLink = remember(vm.input) { DouyinUserLinks.detect(vm.input) }
-    LaunchedEffect(vm.input) { if(!vm.routeAuthorInput(vm.input)) vm.prepareQuality(detected) }
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     var candidate by remember { mutableStateOf<String?>(null) }
