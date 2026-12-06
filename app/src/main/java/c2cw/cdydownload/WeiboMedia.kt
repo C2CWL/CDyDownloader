@@ -37,7 +37,7 @@ internal object WeiboMedia {
             val chosen=if(selection==null) tracks.first() else tracks.find { it.id==selection.video } ?: error("所选微博画质已不可用，请重新选择")
             val specs=MediaSpecifications(tracks.map { track ->
                 TrackOption(track.id,if(track.width>0 && track.height>0) "${track.width} × ${track.height}" else "原始画质",
-                    listOf(fpsLabel(track.fps),codecLabel(track.codec),bitrateLabel(track.bitrate),"自带音轨").filter(String::isNotBlank).joinToString(" · "),true)
+                    listOf(fpsLabel(track.fps),codecLabel(track.codec),bitrateLabel(track.bitrate),"自带音轨").filter(String::isNotBlank).joinToString(" · "),true,track.width,track.height,track.fps)
             },emptyList(),TrackSelection(chosen.id))
             return VideoInfo(canonical,canonical.key,title,chosen.urls.first(),quality=if(chosen.height>0) "${minOf(chosen.width,chosen.height)}P" else "原始画质",
                 referer="https://weibo.com/",userAgent=VideoResolver.DESKTOP,videoFallbacks=chosen.urls.drop(1),

@@ -105,7 +105,10 @@ internal fun outputKind(mime: String) = when {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     itemsIndexed(files) { index, file ->
                         TextButton(onClick = { selection = null; open(file) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("$label ${index + 1}")
+                            val name = if(outputKind(file.mime) == "play" && task.interpolation != VideoInterpolation.OFF && files.size == 2) {
+                                if(file.uri == task.uri) "原始视频" else "${task.interpolation.fps} FPS 补帧版"
+                            } else "$label ${index + 1}"
+                            Text(name)
                         }
                     }
                 }

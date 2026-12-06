@@ -330,6 +330,9 @@ private val paths = mapOf(
                 Text(formatBytes(task.bytes), style = MaterialTheme.typography.labelMedium,
                     fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if(task.status == TaskStatus.COMPLETED && task.interpolationResult.isNotBlank()) {
+                Text(task.interpolationResult, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if(task.error.isNotEmpty()) Text(task.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             if(task.status == TaskStatus.COMPLETED && task.mimeType.startsWith("image/")) {
                 SavedOutputButtons(task) { vm.notice = it }
@@ -361,7 +364,7 @@ private val paths = mapOf(
     val colors = MaterialTheme.colorScheme
     val (background, foreground) = when(status) {
         TaskStatus.FAILED, TaskStatus.INTERRUPTED -> colors.errorContainer to colors.onErrorContainer
-        TaskStatus.RESOLVING, TaskStatus.DOWNLOADING, TaskStatus.MERGING, TaskStatus.SAVING ->
+        TaskStatus.RESOLVING, TaskStatus.DOWNLOADING, TaskStatus.MERGING, TaskStatus.INTERPOLATING, TaskStatus.SAVING ->
             colors.primaryContainer to colors.onPrimaryContainer
         else -> colors.surfaceContainerHigh to colors.onSurfaceVariant
     }

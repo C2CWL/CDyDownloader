@@ -44,7 +44,7 @@ import androidx.compose.ui.window.Dialog
                         color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if(catalog != null) {
-                    TrackPicker("视频",catalog.videos,state.selection?.video,!state.applying,editor::video)
+                    TrackPicker("视频",catalog.videos.orderedVideoOptions(),state.selection?.video,!state.applying,editor::video)
                     val embedded=video?.hasAudio == true
                     val audioOptions=listOf(TrackOption("",if(embedded) "视频内置音轨" else "无")) +
                         if(embedded) emptyList() else catalog.audios
