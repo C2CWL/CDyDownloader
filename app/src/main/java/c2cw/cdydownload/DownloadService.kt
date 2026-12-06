@@ -208,8 +208,10 @@ class DownloadService : Service() {
         val interpolation = task.interpolation
         val derivative = File(dir, "interpolated-${interpolation.fps}.mp4")
         val interpolationOutcome = if(interpolation != VideoInterpolation.OFF) {
-            state(task.id, TaskStatus.INTERPOLATING)
-            VideoFrameProcessor.create(output, derivative, interpolation)
+            state(task.id, TaskStatus.CHECKING_FRAME_RATE)
+            VideoFrameProcessor.create(output, derivative, interpolation) {
+                state(task.id, TaskStatus.INTERPOLATING)
+            }
         } else null
 
         state(task.id, TaskStatus.SAVING)

@@ -47,7 +47,8 @@ internal object VideoFrameProcessor {
             tracks.count { it.optString("codec_type") == "audio" })
     }
 
-    suspend fun create(input: File, output: File, mode: VideoInterpolation): InterpolationOutcome = withContext(Dispatchers.IO) {
+    suspend fun create(input: File, output: File, mode: VideoInterpolation,
+        onEncodingStarted: suspend () -> Unit = {}): InterpolationOutcome = withContext(Dispatchers.IO) {
         try {
             val source = probe(input)
             ensureActive()
@@ -58,6 +59,8 @@ internal object VideoFrameProcessor {
                 val bitrate = maxOf(source.bitrate, (source.width.toLong() * source.height * mode.fps * 0.08).toLong())
                     .coerceIn(1_500_000L, 80_000_000L)
                 val complete = CompletableDeferred<FFmpegSession>()
+                ensureActive()
+                onEncodingStarted()
                 val session = FFmpegKit.executeWithArgumentsAsync(
                     interpolationArguments(input, output, mode, source.duration, bitrate)
                 ) { complete.complete(it) }

@@ -330,8 +330,8 @@ private val paths = mapOf(
                 Text(formatBytes(task.bytes), style = MaterialTheme.typography.labelMedium,
                     fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if(task.status == TaskStatus.COMPLETED && task.interpolationResult.isNotBlank()) {
-                Text(task.interpolationResult, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if(task.visibleInterpolationResult.isNotBlank()) {
+                Text(task.visibleInterpolationResult, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(task.error.isNotEmpty()) Text(task.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             if(task.status == TaskStatus.COMPLETED && task.mimeType.startsWith("image/")) {
@@ -364,7 +364,7 @@ private val paths = mapOf(
     val colors = MaterialTheme.colorScheme
     val (background, foreground) = when(status) {
         TaskStatus.FAILED, TaskStatus.INTERRUPTED -> colors.errorContainer to colors.onErrorContainer
-        TaskStatus.RESOLVING, TaskStatus.DOWNLOADING, TaskStatus.MERGING, TaskStatus.INTERPOLATING, TaskStatus.SAVING ->
+        TaskStatus.RESOLVING, TaskStatus.DOWNLOADING, TaskStatus.MERGING, TaskStatus.CHECKING_FRAME_RATE, TaskStatus.INTERPOLATING, TaskStatus.SAVING ->
             colors.primaryContainer to colors.onPrimaryContainer
         else -> colors.surfaceContainerHigh to colors.onSurfaceVariant
     }
@@ -376,7 +376,8 @@ private val paths = mapOf(
 
 @Composable private fun DownloadProgressDetails(task: DownloadTask) {
     val hasTotal = task.total > 0
-    val showAmount = task.status == TaskStatus.DOWNLOADING || task.status == TaskStatus.PAUSED || task.bytes > 0
+    val processingFrames = task.status == TaskStatus.CHECKING_FRAME_RATE || task.status == TaskStatus.INTERPOLATING
+    val showAmount = !processingFrames && (task.status == TaskStatus.DOWNLOADING || task.status == TaskStatus.PAUSED || task.bytes > 0)
     val showPercentage = hasTotal && (task.status == TaskStatus.PAUSED || task.status == TaskStatus.DOWNLOADING)
     val track = Modifier.fillMaxWidth().height(4.dp)
     Column(Modifier.fillMaxWidth().testTag("download-progress-${task.id}"),
@@ -397,6 +398,12 @@ private val paths = mapOf(
             AppProgressBar(progress = { task.progress }, modifier = track)
         } else {
             AppProgressBar(modifier = track)
+        }
+        if(processingFrames) {
+            Text(if(task.status == TaskStatus.INTERPOLATING)
+                "原片已下载，正在本机生成 ${task.interpolation.fps} FPS 版本。"
+            else "原片已下载，正在检查原生帧率或等待处理。",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if(task.status == TaskStatus.DOWNLOADING) {
             Text("${formatBytes(task.speed)}/s", style = MaterialTheme.typography.labelMedium,

@@ -310,6 +310,7 @@ class MainViewModel internal constructor(
         if(album) context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
         error = null
+        notice = downloadQueuedNotice(store.paused.value)
         // Keep the resolved work and choices while the same link remains in the input.
         if(openDownloadQueueIfEnabled()) inputVisible = false
         return true
@@ -322,7 +323,10 @@ class MainViewModel internal constructor(
         val task=enqueue(info?.source ?: prompt.link,info)
         if(info != null) context.prepareDownload(task.id,info)
         val started = start(task.id)
-        if(started) openDownloadQueueIfEnabled()
+        if(started) {
+            notice = downloadQueuedNotice(store.paused.value)
+            openDownloadQueueIfEnabled()
+        }
         return started
     }
     /** Queue only this album item. Keeps the current selection and stays on the work page. */
