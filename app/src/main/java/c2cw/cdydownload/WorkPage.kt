@@ -160,13 +160,15 @@ internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, in
                     unfocusedBorderColor = Color.Transparent, focusedBorderColor = colors.primary.copy(alpha = 0.6f),
                     errorContainerColor = colors.surfaceContainer),
                 isError = vm.error != null, maxLines = 6)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val actionSize = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 OutlinedButton(onClick = {
                     vm.input = candidate ?: readClipboardText(context, excludeSensitive = false).orEmpty()
                     vm.error = null; candidate = null
                 }, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp),
-                    modifier = Modifier.height(44.dp).testTag("fillClipboardLink")) { Text(if(candidate != null) "填入" else "粘贴") }
+                    modifier = actionSize.testTag("fillClipboardLink")) {
+                    Text(if(candidate != null) "填入" else "粘贴", fontWeight = FontWeight.SemiBold)
+                }
                 Button(onClick = {
                     when {
                         authorLink != null -> vm.openAuthor(authorLink)
@@ -174,16 +176,19 @@ internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, in
                         !vm.isResolved(detected) && !vm.qualityLoading -> vm.retryResolve(detected)
                     }
                 }, shape = RoundedCornerShape(12.dp), enabled = !vm.qualityLoading,
-                    modifier = Modifier.weight(1f).height(44.dp).testTag("startResolve")) {
+                    modifier = actionSize.testTag("startResolve")) {
                     Text(when {
                         vm.qualityLoading -> "正在解析…"
                         authorLink != null -> "打开作者主页"
                         else -> "开始解析"
                     }, fontWeight = FontWeight.SemiBold)
                 }
-                TextButton(onClick = {
+                OutlinedButton(onClick = {
                     vm.input = ""; vm.error = null; candidate = null; focus.requestFocus()
-                }, enabled = vm.input.isNotEmpty(), modifier = Modifier.height(44.dp).testTag("clearLinkInput")) { Text("清空") }
+                }, shape = RoundedCornerShape(12.dp), enabled = vm.input.isNotEmpty(),
+                    modifier = actionSize.testTag("clearLinkInput")) {
+                    Text("清空", fontWeight = FontWeight.SemiBold)
+                }
             }
             val status = when {
                 candidate != null -> "剪贴板中有${candidate?.let(Links::detect)?.platform?.label ?: "抖音作者"}链接，点「填入」使用"

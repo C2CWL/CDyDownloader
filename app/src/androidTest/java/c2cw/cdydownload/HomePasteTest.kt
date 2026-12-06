@@ -51,6 +51,20 @@ class HomePasteTest {
             }
         }
     }
+    @Test fun inputActionsAreThreeSeparateFullWidthRows() {
+        val field = rule.onNodeWithTag("downloadLinkInput").fetchSemanticsNode().boundsInRoot
+        val buttons = listOf("fillClipboardLink", "startResolve", "clearLinkInput").map {
+            rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot
+        }
+        buttons.forEach { bounds ->
+            assertEquals(field.left, bounds.left, .5f)
+            assertEquals(field.right, bounds.right, .5f)
+            assertEquals(buttons.first().height, bounds.height, .5f)
+        }
+        assertTrue(buttons.first().height > 0f)
+        buttons.zipWithNext().forEach { (above, below) -> assertTrue(above.bottom < below.top) }
+    }
+
     private fun screenshot(name: String) {
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(rule.activity.getExternalFilesDir(null), name).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
