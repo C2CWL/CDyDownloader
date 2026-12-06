@@ -255,7 +255,7 @@ class MainViewModel internal constructor(
     private fun chosenQuality(): TrackSelection? {
         val catalog = qualityCatalog ?: return null
         val chosen = qualityChosen ?: catalog.bestNativeFor(
-            videoInterpolation.takeIf { videoMode != VideoDownloadMode.AUDIO_ONLY } ?: VideoInterpolation.OFF
+            effectiveFrameRateRequest(defaultInterpolation, videoInterpolation, videoMode)
         )?.id ?: return null
         val option = catalog.videos.find { it.id == chosen } ?: return null
         if(option.id == catalog.selected.video) return null
@@ -306,7 +306,7 @@ class MainViewModel internal constructor(
             error = "请至少选择一项内容"; return false
         }
         val task = enqueue(link, info = info.takeIf { album }, selection = chosenQuality(), videoMode = videoMode, albumImageIndices = selected, albumOutputs = albumOutputs, customFileName = customDownloadName.ifBlank { null },
-            interpolation = if(album || videoMode == VideoDownloadMode.AUDIO_ONLY) VideoInterpolation.OFF else videoInterpolation)
+            interpolation = effectiveFrameRateRequest(defaultInterpolation, videoInterpolation, videoMode, isAlbum = album))
         if(album) context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
         error = null
@@ -337,7 +337,6 @@ class MainViewModel internal constructor(
             albumImageIndices = indices, albumOutputs = outputs, customFileName = customDownloadName.ifBlank { null })
         context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
-        notice = albumItemDownloadNotice(albumOutput(index, info.imageVideos, albumOutputs))
         return true
     }
     private fun enqueue(link: VideoLink, info: VideoInfo? = null, selection: TrackSelection? = null,
@@ -352,7 +351,7 @@ class MainViewModel internal constructor(
         return task
     }
     private fun start(id: String): Boolean = try {
-        if(!store.paused.value) DownloadService.start(context)
+        if(store.paused.value) store.notifyQueuedWhilePaused() else DownloadService.start(context)
         true
     } catch(e: Exception) {
         store.update(id) { it.copy(status = TaskStatus.FAILED, error = "无法启动后台下载，请回到应用后重试") }
@@ -399,7 +398,6 @@ class MainViewModel internal constructor(
         if(added > 0) {
             val id = revealTaskId
             if(id != null) start(id)
-            notice = "已加入 $added 个作品到下载队列"
         }
         return added
     }

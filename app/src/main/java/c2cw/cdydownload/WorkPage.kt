@@ -77,12 +77,6 @@ internal fun albumContentLabel(content: AlbumContent, hasMusic: Boolean) = when(
     AlbumContent.MUSIC -> "仅配乐"
 }
 
-internal fun albumItemDownloadNotice(output: AlbumOutput) = when(output) {
-    AlbumOutput.MOTION -> "已开始下载这张实况"
-    AlbumOutput.STATIC -> "已开始下载这张静图"
-    AlbumOutput.VIDEO -> "已开始下载这段视频"
-}
-
 /** "下载选中（6 张，其中 4 张存实况）" */
 internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, indices: List<Int>, outputs: Map<Int, AlbumOutput>): String {
     if(content == AlbumContent.MUSIC) return "只下载配乐"
@@ -278,8 +272,8 @@ internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, in
     vm.qualityCatalog?.let { catalog ->
         InlineQualityPicker(catalog, vm.qualityChosen, Links.detect(vm.input)?.key.orEmpty()) { vm.qualityChosen = it }
     }
-    if(vm.videoMode != VideoDownloadMode.AUDIO_ONLY) {
-        VideoInterpolationChoice("本次视频补帧", vm.videoInterpolation, "videoInterpolation") { vm.videoInterpolation = it }
+    if(showWorkFrameRateControl(vm.defaultInterpolation, vm.videoMode)) {
+        VideoInterpolationChoice("本次视频帧率", vm.videoInterpolation, "videoInterpolation") { vm.videoInterpolation = it }
     }
 }
 
@@ -292,7 +286,7 @@ internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, in
             SegmentedControl(options.map { it.label }, options.indexOf(mode), Modifier.fillMaxWidth(), tagPrefix = tag) {
                 onSelect(options[it])
             }
-            Text("自动画质优先选原生高帧率；手动选定的画质不改。需要补帧时另存视频，保留原片。120 FPS 更慢也更耗电。",
+            Text(interpolationPreferenceNotice(mode, isDefault = tag == "defaultVideoInterpolation"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,11 +27,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -47,6 +50,7 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
@@ -128,7 +132,11 @@ private val paths = mapOf(
     val updateHaze = remember { HazeState() }
     val updateManager = (context.applicationContext as DownloaderApp).updates
     val updateState by updateManager.state.collectAsStateWithLifecycle()
-    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+    val accessibility = LocalAccessibilityManager.current
+    var downloadNotice by remember(vm) { mutableStateOf<Pair<Long, DownloadNotice>?>(null) }
+    val noticeInset by animateDpAsState(if(downloadNotice != null) 56.dp else 0.dp,
+        animationSpec = UiMotion.tab(), label = "download notice slot")
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp + noticeInset
     val pager = rememberPagerState(initialPage = vm.tab) { TAB_COUNT }
     // The pager can dispose the home screen while the link and its work are still current.
     LaunchedEffect(vm, vm.input) {
@@ -154,23 +162,31 @@ private val paths = mapOf(
     LaunchedEffect(vm.notice) {
         vm.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show(); vm.notice = null }
     }
-    LaunchedEffect(lifecycle, vm, context) {
+    LaunchedEffect(lifecycle, vm) {
+        var sequence = 0L
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var confirmation: Toast? = null
             try {
-                vm.store.savedDownloads.collect {
-                    confirmation?.cancel()
-                    confirmation = Toast.makeText(context, "下载成功", Toast.LENGTH_SHORT).also { it.show() }
+                vm.store.downloadNotices.collect { notice ->
+                    downloadNotice = ++sequence to notice
+                    // A tiny file can finish immediately; let the first notice appear before replacing it.
+                    delay(850)
                 }
-            } finally { confirmation?.cancel() }
+            } finally { downloadNotice = null }
         }
+    }
+    LaunchedEffect(downloadNotice, accessibility) {
+        val current = downloadNotice ?: return@LaunchedEffect
+        val timeout = accessibility?.calculateRecommendedTimeoutMillis(3500,
+            containsIcons = true, containsText = true, containsControls = true) ?: 3500L
+        delay(timeout)
+        if(downloadNotice == current) downloadNotice = null
     }
     val page = pager.targetPage
     Surface(Modifier.fillMaxSize().then(if(updateState.dialog) Modifier.hazeSource(updateHaze) else Modifier),
         color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
-                .hazeSource(haze)) {
+            Box(Modifier.fillMaxSize().padding(top = topInset)
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom)).hazeSource(haze)) {
                 HorizontalPager(
                     state = pager, modifier = Modifier.fillMaxSize().testTag("pages"),
                     beyondViewportPageCount = 1, key = { it },
@@ -178,10 +194,10 @@ private val paths = mapOf(
                         snapAnimationSpec = UiMotion.settle())
                 ) { index ->
                     when(index) {
-                        TAB_HOME -> HomePage(vm, topInset) { requestNotifications() }
-                        TAB_FOLLOW -> FollowPage(vm, topInset)
-                        TAB_DOWNLOADS -> DownloadsPage(tasks, vm, requestNotifications, topInset)
-                        else -> SettingsPage(vm, topInset) { enabled -> vm.setClipboard(enabled); if(enabled) checkClipboard() }
+                        TAB_HOME -> HomePage(vm, 0.dp) { requestNotifications() }
+                        TAB_FOLLOW -> FollowPage(vm, 0.dp)
+                        TAB_DOWNLOADS -> DownloadsPage(tasks, vm, requestNotifications, 0.dp)
+                        else -> SettingsPage(vm, 0.dp) { enabled -> vm.setClipboard(enabled); if(enabled) checkClipboard() }
                     }
                 }
             }
@@ -224,7 +240,17 @@ private val paths = mapOf(
                 GlassBottomBar(page, haze, badge = follows.sumOf { it.newCount }) { vm.tab = it }
             }
             AnimatedVisibility(vm.author.visible, enter = UiMotion.screenEnter, exit = UiMotion.screenExit) {
-                AuthorPage(vm)
+                AuthorPage(vm, noticeInset)
+            }
+            // The page reserves this slot, so the banner never covers controls or adds a scrim.
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                .padding(top = if(vm.author.visible) 56.dp else 64.dp)
+                .height(noticeInset).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.TopCenter) {
+                downloadNotice?.let { current ->
+                    DownloadStatusBanner(current, Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) {
+                        if(downloadNotice == current) downloadNotice = null
+                    }
+                }
             }
         }
     }
@@ -330,8 +356,8 @@ private val paths = mapOf(
                 Text(formatBytes(task.bytes), style = MaterialTheme.typography.labelMedium,
                     fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if(task.status == TaskStatus.COMPLETED && task.interpolationResult.isNotBlank()) {
-                Text(task.interpolationResult, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if(task.visibleInterpolationResult.isNotBlank()) {
+                Text(task.visibleInterpolationResult, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(task.error.isNotEmpty()) Text(task.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             if(task.status == TaskStatus.COMPLETED && task.mimeType.startsWith("image/")) {
@@ -364,7 +390,7 @@ private val paths = mapOf(
     val colors = MaterialTheme.colorScheme
     val (background, foreground) = when(status) {
         TaskStatus.FAILED, TaskStatus.INTERRUPTED -> colors.errorContainer to colors.onErrorContainer
-        TaskStatus.RESOLVING, TaskStatus.DOWNLOADING, TaskStatus.MERGING, TaskStatus.INTERPOLATING, TaskStatus.SAVING ->
+        TaskStatus.RESOLVING, TaskStatus.DOWNLOADING, TaskStatus.MERGING, TaskStatus.CHECKING_FRAME_RATE, TaskStatus.INTERPOLATING, TaskStatus.SAVING ->
             colors.primaryContainer to colors.onPrimaryContainer
         else -> colors.surfaceContainerHigh to colors.onSurfaceVariant
     }
@@ -376,7 +402,8 @@ private val paths = mapOf(
 
 @Composable private fun DownloadProgressDetails(task: DownloadTask) {
     val hasTotal = task.total > 0
-    val showAmount = task.status == TaskStatus.DOWNLOADING || task.status == TaskStatus.PAUSED || task.bytes > 0
+    val processingFrames = task.status == TaskStatus.CHECKING_FRAME_RATE || task.status == TaskStatus.INTERPOLATING
+    val showAmount = !processingFrames && (task.status == TaskStatus.DOWNLOADING || task.status == TaskStatus.PAUSED || task.bytes > 0)
     val showPercentage = hasTotal && (task.status == TaskStatus.PAUSED || task.status == TaskStatus.DOWNLOADING)
     val track = Modifier.fillMaxWidth().height(4.dp)
     Column(Modifier.fillMaxWidth().testTag("download-progress-${task.id}"),
@@ -397,6 +424,12 @@ private val paths = mapOf(
             AppProgressBar(progress = { task.progress }, modifier = track)
         } else {
             AppProgressBar(modifier = track)
+        }
+        if(processingFrames) {
+            Text(if(task.status == TaskStatus.INTERPOLATING)
+                "原片已下载，正在本机生成 ${task.interpolation.fps} FPS 版本。"
+            else "原片已下载，正在检查原生帧率或等待处理。",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if(task.status == TaskStatus.DOWNLOADING) {
             Text("${formatBytes(task.speed)}/s", style = MaterialTheme.typography.labelMedium,
