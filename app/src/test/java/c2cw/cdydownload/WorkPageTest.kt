@@ -42,9 +42,4 @@ class WorkPageTest {
         assertEquals("music was: $musicOnly", "只下载配乐", musicOnly)
     }
 
-    @Test fun singleItemNoticeFollowsTheCurrentLiveOrStillChoice() {
-        assertEquals("已开始下载这张实况", albumItemDownloadNotice(AlbumOutput.MOTION))
-        assertEquals("已开始下载这张静图", albumItemDownloadNotice(AlbumOutput.STATIC))
-        assertEquals("已开始下载这段视频", albumItemDownloadNotice(AlbumOutput.VIDEO))
-    }
 }

@@ -2,13 +2,24 @@ package c2cw.cdydownload
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadFeedbackTest {
-    @Test fun acceptedDownloadsDoNotPromiseImmediateTransfer() {
-        assertEquals("已加入下载队列", downloadQueuedNotice(paused = false))
-        assertEquals("已加入下载队列，当前已暂停", downloadQueuedNotice(paused = true))
+    @Test fun bannersReflectTransferAndPersistedSaveNotQueueOrAlbumProgress() {
+        val task = DownloadTask(source = "test", key = "test", platform = Platform.DOUYIN,
+            status = TaskStatus.RESOLVING)
+        val running = task.copy(status = TaskStatus.DOWNLOADING)
+        val saving = task.copy(status = TaskStatus.SAVING)
+        val saved = task.copy(status = TaskStatus.COMPLETED, uri = "content://test/video")
+        assertEquals(DownloadNotice.STARTED, running.noticeAfter(task))
+        assertEquals(DownloadNotice.SAVED, saved.noticeAfter(saving))
+        assertNull(task.noticeAfter(task.copy(status = TaskStatus.QUEUED)))
+        assertNull(running.noticeAfter(saving)) // Moving on to the next photo in an album.
+        assertNull(running.copy(bytes = 123).noticeAfter(running))
+        assertNull(saved.copy(uri = "").noticeAfter(saving))
+        assertNull(saved.copy(resolution = "1080p").noticeAfter(saved))
     }
 
     @Test fun offExplainsNativeRateWithoutAdvertisingInterpolation() {

@@ -3,6 +3,9 @@ package c2cw.cdydownload
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -99,6 +102,34 @@ class DownloadFeedbackTest {
         }
     }
 
+    @Test fun transferAndCompletionUseTheSameDismissibleTopSpot() {
+        lateinit var id: String
+        rule.runOnIdle {
+            id = vm.store.add(Links.detect("https://www.bilibili.com/video/BV1xx411c7mD")!!).id
+            vm.store.update(id) { it.copy(status = TaskStatus.RESOLVING) }
+            vm.store.update(id) { it.copy(status = TaskStatus.DOWNLOADING) }
+        }
+        try {
+            rule.onNodeWithText("开始下载").assertExists()
+            rule.onNodeWithTag("downloadStatusBanner").performTouchInput { swipeUp() }
+            rule.onNodeWithTag("downloadStatusBanner").assertDoesNotExist()
+            rule.runOnIdle {
+                vm.store.update(id) { it.copy(status = TaskStatus.SAVING) }
+                vm.store.update(id) { it.copy(status = TaskStatus.COMPLETED, uri = "content://test/video") }
+            }
+            rule.waitUntil(2500) {
+                rule.onAllNodes(androidx.compose.ui.test.hasText("下载成功")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onNodeWithTag("dismissDownloadStatus").performClick()
+            rule.onNodeWithTag("downloadStatusBanner").assertDoesNotExist()
+        } finally {
+            rule.runOnIdle {
+                vm.store.update(id) { it.copy(status = TaskStatus.CANCELLED) }
+                vm.store.remove(id)
+            }
+        }
+    }
+
     @Test fun savedEventIsDeliveredOnceAndIsNotReplayedFromHistory() = runBlocking {
         val context = rule.activity
         val name = "feedback-test-" + System.nanoTime()
@@ -107,16 +138,16 @@ class DownloadFeedbackTest {
             val task = store.add(Links.detect("https://www.bilibili.com/video/BV1xx411c7mD")!!)
             store.update(task.id) { it.copy(status = TaskStatus.SAVING) }
             val received = async(start = CoroutineStart.UNDISPATCHED) {
-                withTimeout(2000) { store.savedDownloads.first() }
+                withTimeout(2000) { store.downloadNotices.first() }
             }
             store.update(task.id) { it.copy(status = TaskStatus.COMPLETED, uri = "content://test/albums/1") }
-            received.await()
+            assertEquals(DownloadNotice.SAVED, received.await())
             val duplicate = async(start = CoroutineStart.UNDISPATCHED) {
-                withTimeoutOrNull(200) { store.savedDownloads.first() }
+                withTimeoutOrNull(200) { store.downloadNotices.first() }
             }
             store.update(task.id) { it.copy(resolution = "1080p") }
             assertNull(duplicate.await())
-            assertNull(withTimeoutOrNull(200) { DownloadStore(context, name).savedDownloads.first() })
+            assertNull(withTimeoutOrNull(200) { DownloadStore(context, name).downloadNotices.first() })
         } finally { context.deleteSharedPreferences(name) }
     }
 }

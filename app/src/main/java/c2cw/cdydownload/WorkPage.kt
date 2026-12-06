@@ -77,12 +77,6 @@ internal fun albumContentLabel(content: AlbumContent, hasMusic: Boolean) = when(
     AlbumContent.MUSIC -> "仅配乐"
 }
 
-internal fun albumItemDownloadNotice(output: AlbumOutput) = when(output) {
-    AlbumOutput.MOTION -> "已开始下载这张实况"
-    AlbumOutput.STATIC -> "已开始下载这张静图"
-    AlbumOutput.VIDEO -> "已开始下载这段视频"
-}
-
 /** "下载选中（6 张，其中 4 张存实况）" */
 internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, indices: List<Int>, outputs: Map<Int, AlbumOutput>): String {
     if(content == AlbumContent.MUSIC) return "只下载配乐"

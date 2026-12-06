@@ -310,7 +310,6 @@ class MainViewModel internal constructor(
         if(album) context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
         error = null
-        notice = downloadQueuedNotice(store.paused.value)
         // Keep the resolved work and choices while the same link remains in the input.
         if(openDownloadQueueIfEnabled()) inputVisible = false
         return true
@@ -323,10 +322,7 @@ class MainViewModel internal constructor(
         val task=enqueue(info?.source ?: prompt.link,info)
         if(info != null) context.prepareDownload(task.id,info)
         val started = start(task.id)
-        if(started) {
-            notice = downloadQueuedNotice(store.paused.value)
-            openDownloadQueueIfEnabled()
-        }
+        if(started) openDownloadQueueIfEnabled()
         return started
     }
     /** Queue only this album item. Keeps the current selection and stays on the work page. */
@@ -341,7 +337,6 @@ class MainViewModel internal constructor(
             albumImageIndices = indices, albumOutputs = outputs, customFileName = customDownloadName.ifBlank { null })
         context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
-        notice = albumItemDownloadNotice(albumOutput(index, info.imageVideos, albumOutputs))
         return true
     }
     private fun enqueue(link: VideoLink, info: VideoInfo? = null, selection: TrackSelection? = null,
@@ -356,7 +351,7 @@ class MainViewModel internal constructor(
         return task
     }
     private fun start(id: String): Boolean = try {
-        if(!store.paused.value) DownloadService.start(context)
+        if(store.paused.value) store.notifyQueuedWhilePaused() else DownloadService.start(context)
         true
     } catch(e: Exception) {
         store.update(id) { it.copy(status = TaskStatus.FAILED, error = "无法启动后台下载，请回到应用后重试") }
@@ -403,7 +398,6 @@ class MainViewModel internal constructor(
         if(added > 0) {
             val id = revealTaskId
             if(id != null) start(id)
-            notice = "已加入 $added 个作品到下载队列"
         }
         return added
     }

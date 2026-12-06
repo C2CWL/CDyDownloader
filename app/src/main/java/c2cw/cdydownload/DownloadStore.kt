@@ -18,8 +18,12 @@ class DownloadStore(context: Context, preferencesName: String = "downloads") {
     val parallelism = _parallelism.asStateFlow()
     private val _tasks = MutableStateFlow(read())
     val tasks = _tasks.asStateFlow()
-    private val _savedDownloads = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    internal val savedDownloads = _savedDownloads.asSharedFlow()
+    private val _downloadNotices = MutableSharedFlow<DownloadNotice>(
+        extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    internal val downloadNotices = _downloadNotices.asSharedFlow()
+
+    internal fun notifyQueuedWhilePaused() { _downloadNotices.tryEmit(DownloadNotice.QUEUED_PAUSED) }
     private fun read(): List<DownloadTask> = runCatching {
         val array = JSONArray(prefs.getString("tasks", "[]"))
         (0 until array.length()).map { i ->
@@ -58,14 +62,14 @@ class DownloadStore(context: Context, preferencesName: String = "downloads") {
         return task
     }
     @Synchronized fun update(id: String, save: Boolean = true, transform: (DownloadTask) -> DownloadTask) {
-        var savedDownload = false
+        var notice: DownloadNotice? = null
         _tasks.value = _tasks.value.map { previous ->
             if(previous.id != id) previous else transform(previous).also { next ->
-                savedDownload = next.justSavedAfter(previous)
+                notice = next.noticeAfter(previous)
             }
         }
         if(save) persist()
-        if(savedDownload) _savedDownloads.tryEmit(Unit)
+        notice?.let { _downloadNotices.tryEmit(it) }
     }
     fun get(id: String) = _tasks.value.find { it.id == id }
     @Synchronized fun remove(id: String) {

@@ -1,8 +1,17 @@
 package c2cw.cdydownload
 
-/** Accepted into the queue, not necessarily transferring yet. */
-internal fun downloadQueuedNotice(paused: Boolean): String =
-    if(paused) "已加入下载队列，当前已暂停" else "已加入下载队列"
+internal enum class DownloadNotice(val label: String, val icon: String) {
+    QUEUED_PAUSED("已加入下载队列，当前已暂停", "pause"),
+    STARTED("开始下载", "download"),
+    SAVED("下载成功", "check")
+}
+
+internal fun DownloadTask.noticeAfter(previous: DownloadTask): DownloadNotice? = when {
+    previous.id != id -> null
+    previous.status == TaskStatus.RESOLVING && status == TaskStatus.DOWNLOADING -> DownloadNotice.STARTED
+    justSavedAfter(previous) -> DownloadNotice.SAVED
+    else -> null
+}
 
 internal fun interpolationPreferenceNotice(mode: VideoInterpolation, isDefault: Boolean): String =
     if(mode == VideoInterpolation.OFF) {
@@ -12,7 +21,6 @@ internal fun interpolationPreferenceNotice(mode: VideoInterpolation, isDefault: 
         val scope = if(isDefault) "仅对新任务生效。" else ""
         "${scope}自动画质优先选原生高帧率；手动选择不变。需要时在本机补帧并另存，保留原片。$cost"
     }
-
 
 internal fun showWorkFrameRateControl(defaultMode: VideoInterpolation, videoMode: VideoDownloadMode): Boolean =
     defaultMode != VideoInterpolation.OFF && videoMode != VideoDownloadMode.AUDIO_ONLY

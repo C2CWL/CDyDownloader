@@ -16,11 +16,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Douyin author homepage: profile, follow toggle and a selectable two-column work grid. */
-@Composable internal fun AuthorPage(vm: MainViewModel) {
+@Composable internal fun AuthorPage(vm: MainViewModel, noticeInset: Dp) {
     val state = vm.author
     val followed by vm.follows.authors.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
@@ -36,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
                 IconButton(onClick = state::close, modifier = Modifier.testTag("authorBack")) { Glyph("back", "返回") }
                 Text("作者", style = MaterialTheme.typography.titleLarge)
             }
+            Spacer(Modifier.height(noticeInset))
             val profile = state.profile
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
