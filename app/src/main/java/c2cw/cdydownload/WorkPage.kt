@@ -278,7 +278,7 @@ internal fun albumDownloadLabel(preview: MediaPreview, content: AlbumContent, in
     vm.qualityCatalog?.let { catalog ->
         InlineQualityPicker(catalog, vm.qualityChosen, Links.detect(vm.input)?.key.orEmpty()) { vm.qualityChosen = it }
     }
-    if(vm.videoMode != VideoDownloadMode.AUDIO_ONLY) {
+    if(showWorkFrameRateControl(vm.defaultInterpolation, vm.videoMode)) {
         VideoInterpolationChoice("本次视频帧率", vm.videoInterpolation, "videoInterpolation") { vm.videoInterpolation = it }
     }
 }

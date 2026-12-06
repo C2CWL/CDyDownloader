@@ -17,6 +17,20 @@ class DownloadFeedbackTest {
         assertTrue(interpolationPreferenceNotice(VideoInterpolation.FPS120, false).contains("更慢"))
     }
 
+    @Test fun globalOffHidesControlAndOverridesStalePerVideoChoice() {
+        val video = VideoDownloadMode.MERGE
+        val audio = VideoDownloadMode.AUDIO_ONLY
+        assertFalse(showWorkFrameRateControl(VideoInterpolation.OFF, video))
+        assertTrue(showWorkFrameRateControl(VideoInterpolation.FPS60, video))
+        assertFalse(showWorkFrameRateControl(VideoInterpolation.FPS60, audio))
+        assertEquals(VideoInterpolation.OFF,
+            effectiveFrameRateRequest(VideoInterpolation.OFF, VideoInterpolation.FPS120, video))
+        assertEquals(VideoInterpolation.OFF,
+            effectiveFrameRateRequest(VideoInterpolation.FPS60, VideoInterpolation.FPS120, video, isAlbum = true))
+        assertEquals(VideoInterpolation.FPS120,
+            effectiveFrameRateRequest(VideoInterpolation.FPS60, VideoInterpolation.FPS120, video))
+    }
+
     @Test fun onlyCompletedEnabledTasksShowTheirOwnInterpolationResult() {
         val result = "另存 60 FPS 补帧版"
         val task = DownloadTask(source = "test", key = "test", platform = Platform.DOUYIN,

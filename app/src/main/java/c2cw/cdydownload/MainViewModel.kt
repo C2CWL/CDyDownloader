@@ -255,7 +255,7 @@ class MainViewModel internal constructor(
     private fun chosenQuality(): TrackSelection? {
         val catalog = qualityCatalog ?: return null
         val chosen = qualityChosen ?: catalog.bestNativeFor(
-            videoInterpolation.takeIf { videoMode != VideoDownloadMode.AUDIO_ONLY } ?: VideoInterpolation.OFF
+            effectiveFrameRateRequest(defaultInterpolation, videoInterpolation, videoMode)
         )?.id ?: return null
         val option = catalog.videos.find { it.id == chosen } ?: return null
         if(option.id == catalog.selected.video) return null
@@ -306,7 +306,7 @@ class MainViewModel internal constructor(
             error = "请至少选择一项内容"; return false
         }
         val task = enqueue(link, info = info.takeIf { album }, selection = chosenQuality(), videoMode = videoMode, albumImageIndices = selected, albumOutputs = albumOutputs, customFileName = customDownloadName.ifBlank { null },
-            interpolation = if(album || videoMode == VideoDownloadMode.AUDIO_ONLY) VideoInterpolation.OFF else videoInterpolation)
+            interpolation = effectiveFrameRateRequest(defaultInterpolation, videoInterpolation, videoMode, isAlbum = album))
         if(album) context.prepareDownload(task.id, info)
         if(!start(task.id)) { error = store.get(task.id)?.error; return false }
         error = null
