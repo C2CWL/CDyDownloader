@@ -55,10 +55,10 @@ GitHub API 不可用时，使用同一仓库的 GitHub 官方 Raw 地址作为�
 5. 人工发布 Release 后自动触发；也可手动选择已发布的标签重试。流程不创建 Release，不上传 APK。
 6. 脚本下载 Release APK，使用 aapt2 从 APK 读取包名和版本，apksigner 检查签名有效，再计算 SHA-256。
 7. 并发验证 skill 候选池里的 CDN：完整下载并校验哈希、大小、最终 HTTPS 与最终主机去重。至少 5 个第三方主机通过才继续，GitHub 官方只作额外兜底。候选未实测前不承诺可用。
-8. 生成不可变清单和 90 天有效的 latest 指针。提交前严格校验，git pull --rebase 后再次校验，再在一个提交内推送。
+8. 生成不可变清单和 90 天有效的 latest 指针。提交前严格校验，git pull --rebase 后再次校验。清单与指针放在同一提交，开 PR 而不是直接推送 main。若 GitHub 提示批准 CI，先核对改动并批准运行；通过后可启用自动合并。合入 main 后，新指针才会生效。
 9. CDN 不足或任一步失败，保持远端上一版指针不变。客户端 cache-buster 避免复用可变指针缓存。指针过期后应发布新 APK/策略 revision；不会自动降低安全策略来继续使用过期指针。
 
-第三方 CDN 可能有地区限制或服务变更，不应被视为永久可用。Actions 使用最小 contents:write 权限和全仓库串行发布锁，凭据仅来自 github.token。候选返回官方地址或相同最终主机的重定向不能凑足 5 个 CDN。
+第三方 CDN 可能有地区限制或服务变更，不应被视为永久可用。生成工作流串行运行，只使用 github.token 的 contents:write 和 pull-requests:write。开启 GitHub Actions 创建 PR 权限；若创建被拒，可从日志中给出的自动化分支手动开 PR。候选返回官方地址或相同最终主机的重定向不能凑足 5 个 CDN。
 
 ## 验证与当前部署状态
 

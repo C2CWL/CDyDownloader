@@ -17,6 +17,8 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
+      - name: Validate update metadata
+        run: python3 scripts/publish_update.py --validate-only
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

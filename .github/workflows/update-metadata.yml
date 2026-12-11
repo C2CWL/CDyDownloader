@@ -10,6 +10,7 @@ on:
         type: string
 permissions:
   contents: write
+  pull-requests: write
 concurrency:
   group: cdy-update-metadata
   cancel-in-progress: false
@@ -38,13 +39,30 @@ jobs:
           UPDATE_REPOSITORY: ${{ github.repository }}
           UPDATE_BRANCH: main
         run: python scripts/publish_update.py
-      - name: Commit generated metadata atomically
+      - name: Open a PR containing the manifest and pointer together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add updates/stable updates/beta
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Publish verified update metadata"
+          git commit -m "Publish verified update metadata for $UPDATE_TAG"
           git pull --rebase origin main
           python scripts/publish_update.py --validate-only
-          git push origin HEAD:main
+          title="Publish verified update metadata for $UPDATE_TAG"
+          pending=$(gh pr list --base main --state open --json number,headRefName,title \
+            | jq -r --arg title "$title" '[.[] | select((.headRefName | startswith("automation/update-metadata/")) and .title == $title)] | first | .number // empty')
+          if [[ -n "$pending" ]]; then
+            echo "::notice::Update metadata PR #$pending is still open; leaving it unchanged."
+            exit 0
+          fi
+          branch="automation/update-metadata/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git push origin "HEAD:refs/heads/$branch"
+          if ! gh pr create --base main --head "$branch" --title "$title" \
+              --body "Generated from the already published and verified APK. The immutable manifest and latest pointer are submitted together. Approve PR CI if prompted; the new pointer goes live when this PR merges."; then
+            echo "::error::Could not open a PR. Open one from $branch to main or check repository Actions permissions."
+            exit 1
+          fi
