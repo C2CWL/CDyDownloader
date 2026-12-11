@@ -16,11 +16,23 @@ jobs:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out version metadata
+        uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          persist-credentials: false
+      - name: Classify metadata-only version bump
+        id: release-scope
+        run: |
+          # Use the validator from the base/previous tree, not a PR's edited copy.
+          if git show HEAD^1:.github/scripts/release_scope.py > "$RUNNER_TEMP/release-scope.py" 2>/dev/null; then
+            python3 "$RUNNER_TEMP/release-scope.py" cdy
+          else
+            echo 'release-only=false' >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Validate generated update metadata when it changes
-        if: github.event_name == 'pull_request'
+        if: ${{ steps.release-scope.outputs.release-only != 'true' && (github.event_name == 'pull_request') }}
         shell: bash
         run: |
           # Policy PRs intentionally advance the policy before a release can
@@ -30,10 +42,12 @@ jobs:
             python3 scripts/publish_update.py --validate-only
           fi
       - uses: actions/setup-java@v4
+        if: steps.release-scope.outputs.release-only != 'true'
         with:
           distribution: temurin
           java-version: '21'
       - name: Install SDK packages
+        if: steps.release-scope.outputs.release-only != 'true'
         run: |
           S=$(ls $ANDROID_SDK_ROOT/cmdline-tools/*/bin/sdkmanager | head -1)
           echo "sdkmanager: $S"
@@ -45,11 +59,15 @@ jobs:
             echo 'symlinked android-37 -> android-37.0'
           fi
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.release-scope.outputs.release-only != 'true'
       - name: Test media parsing and link handling
+        if: steps.release-scope.outputs.release-only != 'true'
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Build release APK
+        if: steps.release-scope.outputs.release-only != 'true'
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
+        if: steps.release-scope.outputs.release-only != 'true'
         with:
           name: CDy-arm64-release
           path: app/build/outputs/apk/release/*.apk
