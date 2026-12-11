@@ -17,6 +17,18 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Validate generated update metadata when it changes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          # Policy PRs intentionally advance the policy before a release can
+          # generate the matching manifest. Only validate generated files here.
+          git diff --no-renames --name-only HEAD^1 HEAD -- updates/beta/ updates/stable/ > "$RUNNER_TEMP/update-paths"
+          if [[ -s "$RUNNER_TEMP/update-paths" ]]; then
+            python3 scripts/publish_update.py --validate-only
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
